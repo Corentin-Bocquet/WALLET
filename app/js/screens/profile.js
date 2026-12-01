@@ -23,7 +23,8 @@ import { SUPPORTED, displayCurrency, setDisplayCurrency } from '../lib/currency.
 import { config, saveConfig } from '../config.js';
 import { openServerSheet } from './auth.js';
 import { DEFAULT_WEIGHTS, DEFAULT_ZONES, FACTOR_LABELS, FACTOR_HELP, ZONE_META } from '../engine/score.js';
-import { applyTheme } from '../lib/theme.js';
+import { applyTheme, applyAccent, storedAccent, ACCENTS } from '../lib/theme.js';
+import { openHomeCustomizer } from './homeLayout.js';
 
 /* ================================================================== */
 /* Écran principal                                                     */
@@ -47,6 +48,17 @@ export async function profileScreen() {
   /* Portes vers les écrans détaillés */
   screen.append(section('Configuration', {},
     h('div.rows',
+      h('button.row', {
+        type: 'button', 'data-sound': 'sheetOpen',
+        onclick: () => openHomeCustomizer(),
+      },
+        h('div.avatar', { style: { background: 'var(--surface-2)', fontSize: '18px' } }, glyph('home')),
+        h('div.row__main',
+          h('div.row__title', 'Personnaliser l’accueil'),
+          h('div.row__sub', 'Choisir et ordonner les blocs'),
+        ),
+        h('div.row__end', h('span', { style: { color: 'var(--text-3)' } }, '›')),
+      ),
       navRow(glyph('bank'), 'Comptes et connexions', 'Banque, Kraken, OKX', '/profil/comptes'),
       navRow(glyph('tag'), 'Catégories', 'Renommer, budgets, couleurs', '/profil/categories'),
       navRow(glyph('ruler'), 'Règles et mémoire', 'Ce que WALLET a appris', '/banque/regles'),
@@ -128,6 +140,26 @@ function simpleSettings(settings) {
             },
           }, label)),
       ),
+    ),
+
+    /* Couleur d'accent */
+    h('div.switch-row.switch-row--stack',
+      h('div',
+        h('div.switch-row__label', 'Couleur d’accent'),
+        h('div.switch-row__hint', 'Boutons, sélection, courbes positives'),
+      ),
+      h('div.swatches', { role: 'radiogroup', 'aria-label': 'Couleur d’accent' },
+        ACCENTS.map((accent) => h('button.swatch', {
+          type: 'button', role: 'radio', 'data-sound': 'toggle',
+          'aria-label': accent.label,
+          'aria-checked': String(storedAccent() === accent.key),
+          style: { '--swatch': accent.color },
+          onclick: (event) => {
+            [...event.currentTarget.parentElement.children]
+              .forEach((b) => b.setAttribute('aria-checked', String(b === event.currentTarget)));
+            applyAccent(accent.key);
+          },
+        }))),
     ),
 
     /* Devise */

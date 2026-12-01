@@ -20,6 +20,13 @@ import { money, pct, day as fmtDay, trendClass } from '../lib/fmt.js';
 import { cycleCurrency } from '../lib/currency.js';
 import * as repo from '../data/repo.js';
 import { openAssistant } from './assistant.js';
+import { homeLayout, openHomeCustomizer } from './homeLayout.js';
+
+/** Change le titre d'une section une fois sa donnée connue. */
+const retitle = (node, text) => {
+  const title = node.querySelector('.section__title');
+  if (title?.firstChild) title.firstChild.textContent = text;
+};
 
 const RANGES = [
   { key: 30, label: '1 mois' },
@@ -49,47 +56,81 @@ export async function homeScreen() {
   mount(hero, loadingBlock(190));
   renderHero(hero);
 
-  /* — Assistant : une barre visible plutôt qu'une icône qu'on ne remarque pas */
-  screen.append(h('button.ask-bar', {
-    type: 'button', 'data-sound': 'sheetOpen', onclick: () => openAssistant(),
-  }, glyph('chat', 18), h('span', 'Pose une question à ton patrimoine…')));
+  /* — La suite : blocs choisis et ordonnés dans Profil → Personnaliser —— */
+  // Le mois de référence est résolu une fois pour tous les blocs : le 1er du
+  // mois, « Le mois » et « Où part l'argent » montrent le mois dernier plutôt
+  // qu'un mois vide.
+  const monthPromise = repo.activeMonth().catch(() => ({ month: undefined, isCurrent: true }));
 
-  /* — 2. Objectifs : juste sous le patrimoine, là où l'œil arrive ———— */
-  const goals = h('div');
-  screen.append(goals);
-  renderGoals(goals);
+  const BUILDERS = {
+    ask: () => h('button.ask-bar', {
+      type: 'button', 'data-sound': 'sheetOpen', onclick: () => openAssistant(),
+    }, glyph('chat', 18), h('span', 'Pose une question à ton patrimoine…')),
 
-  /* — 3. Le mois en cours ————————————————————————— */
-  screen.append(section('Ce mois-ci', {
-    action: seeAll('Détail', () => navigate('/banque')),
-  }, asyncBlock(loadMonth(), {
-    loading: () => loadingBlock(120),
-    render: renderMonth,
-    what: 'votre mois',
-  })));
+    goals: () => { const host = h('div'); renderGoals(host); return host; },
 
-  /* — 4. Où part l'argent ————————————————————————— */
-  screen.append(section('Où part l’argent', {
-    action: seeAll('Tout voir', () => navigate('/banque')),
-  }, asyncBlock(repo.categoryBreakdown(), {
-    loading: () => loadingRows(4),
-    // Les trois premiers postes suffisent ici ; le détail vit dans Budget.
-    render: (rows) => barList(rows.slice(0, 3), {
-      onSelect: (item) => navigate(`/banque?categorie=${item.category_id ?? ''}`),
-    }),
-    empty: () => emptyState({
-      emoji: glyph('receipt'),
-      title: 'Aucune dépense ce mois-ci',
-      body: 'Importez un relevé depuis Profil → Comptes pour commencer.',
-    }),
-    what: 'la répartition',
-  })));
+    month: () => {
+      const node = section('Ce mois-ci', {
+        action: seeAll('Détail', () => navigate('/banque')),
+      }, asyncBlock(monthPromise.then((active) => loadMonth(active)), {
+        loading: () => loadingBlock(120),
+        render: (data) => {
+          if (!data.active.isCurrent) retitle(node, 'Le mois dernier');
+          return renderMonth(data);
+        },
+        what: 'votre mois',
+      }));
+      return node;
+    },
 
-  /* — 5. Ce que WALLET a remarqué ————————————————— */
-  const insights = h('div');
-  screen.append(section('Ce que WALLET a remarqué', {}, insights));
-  mount(insights, loadingRows(2));
-  renderInsights(insights);
+    spending: () => {
+      const node = section('Où part l’argent', {
+        action: seeAll('Tout voir', () => navigate('/banque')),
+      }, asyncBlock(monthPromise.then(async (active) => {
+        const rows = await repo.categoryBreakdown(active.month);
+        if (!active.isCurrent && rows.length) retitle(node, 'Où est parti l’argent');
+        return rows;
+      }), {
+        loading: () => loadingRows(4),
+        // Les trois premiers postes suffisent ici ; le détail vit dans Budget.
+        render: (rows) => barList(rows.slice(0, 3), {
+          onSelect: (item) => navigate(`/banque?categorie=${item.category_id ?? ''}`),
+        }),
+        empty: () => emptyState({
+          emoji: glyph('receipt'),
+          title: 'Aucune dépense ce mois-ci',
+          body: 'Importez un relevé depuis Profil → Comptes pour commencer.',
+        }),
+        what: 'la répartition',
+      }));
+      return node;
+    },
+
+    upcoming: () => {
+      const host = h('div');
+      repo.listRecurring().then(async (recurring) => {
+        const { weekAheadCard } = await import('./banking.js');
+        const card = weekAheadCard(recurring);
+        if (card.childElementCount) { card.style.marginTop = '0'; mount(host, section('À venir', {}, card)); }
+      }).catch(() => mount(host));
+      return host;
+    },
+
+    insights: () => {
+      const insights = h('div');
+      mount(insights, loadingRows(2));
+      renderInsights(insights);
+      return section('Ce que WALLET a remarqué', {}, insights);
+    },
+  };
+
+  for (const block of homeLayout()) {
+    if (block.visible && BUILDERS[block.key]) screen.append(BUILDERS[block.key]());
+  }
+
+  screen.append(h('button.btn.btn--ghost.btn--sm.home-customize', {
+    type: 'button', 'data-sound': 'sheetOpen', onclick: () => openHomeCustomizer(),
+  }, glyph('settings', 16), 'Personnaliser l’accueil'));
 
   return screen;
 }
@@ -212,27 +253,36 @@ function splitTile(label, value, emoji, total) {
 /* Le mois                                                             */
 /* ------------------------------------------------------------------ */
 
-async function loadMonth() {
+async function loadMonth(active = { isCurrent: true }) {
   const now = new Date();
   const y = now.getUTCFullYear();
   const m = now.getUTCMonth();
   const iso = (d) => d.toISOString().slice(0, 10);
-  const previousStart = new Date(Date.UTC(y, m - 1, 1));
-  // Même nombre de jours que le mois en cours, borné à la fin du mois
-  // précédent (le 31 mars se compare au 28 février, pas au 3 mars).
-  const previousEnd = new Date(Date.UTC(y, m - 1,
-    Math.min(now.getUTCDate(), new Date(Date.UTC(y, m, 0)).getUTCDate())));
+
+  // Mois en cours : on le compare à la même période du mois précédent.
+  // Mois dernier (affiché faute de mieux) : on le compare au mois d'avant, entier.
+  let previousStart; let previousEnd;
+  if (active.isCurrent) {
+    previousStart = new Date(Date.UTC(y, m - 1, 1));
+    // Même nombre de jours que le mois en cours, borné à la fin du mois
+    // précédent (le 31 mars se compare au 28 février, pas au 3 mars).
+    previousEnd = new Date(Date.UTC(y, m - 1,
+      Math.min(now.getUTCDate(), new Date(Date.UTC(y, m, 0)).getUTCDate())));
+  } else {
+    previousStart = new Date(Date.UTC(y, m - 2, 1));
+    previousEnd = new Date(Date.UTC(y, m - 1, 0));
+  }
 
   const [current, previous, lastKnown, expectedIncome] = await Promise.all([
-    repo.monthlySummary(),
+    repo.monthlySummary(active.month),
     repo.summarizeRange(iso(previousStart), iso(previousEnd)).catch(() => null),
     repo.lastTransactionDate?.().catch(() => null) ?? null,
-    repo.expectedMonthlyIncome().catch(() => null),
+    active.isCurrent ? repo.expectedMonthlyIncome().catch(() => null) : null,
   ]);
-  return { current, previous, lastKnown, expectedIncome };
+  return { current, previous, lastKnown, expectedIncome, active };
 }
 
-function renderMonth({ current, previous, lastKnown, expectedIncome }) {
+function renderMonth({ current, previous, lastKnown, expectedIncome, active = { isCurrent: true } }) {
   if (!current) return emptyState({ emoji: glyph('receipt'), title: 'Aucune donnée bancaire' });
 
   // Un mois sans AUCUNE opération n'est pas un mois à zéro euro : c'est un
@@ -244,8 +294,7 @@ function renderMonth({ current, previous, lastKnown, expectedIncome }) {
   if (!hasData) {
     const monthName = new Date().toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
     return h('div.card',
-      h('div.eyebrow', glyph('receipt'), ' Ce mois-ci'),
-      h('div', { style: { marginTop: '8px', fontSize: '20px', fontWeight: '600' } },
+      h('div', { style: { fontSize: '20px', fontWeight: '600' } },
         `Aucune opération en ${monthName}`),
       h('p.muted', { style: { marginTop: '6px', fontSize: 'var(--fs-sm)' } },
         lastKnown
@@ -271,7 +320,11 @@ function renderMonth({ current, previous, lastKnown, expectedIncome }) {
     ? ((Number(expectedIncome) + income - expense) / (Number(expectedIncome) + income)) * 100
     : null;
 
+  const monthLabel = (iso) => new Date(iso).toLocaleDateString('fr-FR', { month: 'long', timeZone: 'UTC' });
   return h('div.card',
+    active.isCurrent ? null : h('div.muted', {
+      style: { fontSize: 'var(--fs-xs)', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px' },
+    }, glyph('clock', 14), `Pas encore d’opération en ${monthLabel(new Date().toISOString())} : voici ${monthLabel(active.month)}.`),
     h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '16px' } },
       h('div',
         h('div.eyebrow', glyph('card', 16), ' Dépenses'),
@@ -279,7 +332,7 @@ function renderMonth({ current, previous, lastKnown, expectedIncome }) {
           money(expense, { decimals: 0 })),
         Number.isFinite(expenseChange)
           ? h('div.num', { class: trendClass(-expenseChange), style: { fontSize: 'var(--fs-sm)', fontWeight: '600' } },
-              `${pct(expenseChange, { decimals: 0 })} vs même période`)
+              `${pct(expenseChange, { decimals: 0 })} vs ${active.isCurrent ? 'même période' : 'mois d’avant'}`)
           : h('div.muted-2', { style: { fontSize: 'var(--fs-sm)' } }, 'Pas de mois précédent à comparer'),
       ),
       h('div', { style: { textAlign: 'right' } },
@@ -304,7 +357,7 @@ function renderMonth({ current, previous, lastKnown, expectedIncome }) {
       style: { marginTop: '14px', paddingTop: '14px', borderTop: '1px solid var(--hairline)',
         display: 'flex', justifyContent: 'space-between', alignItems: 'center' },
     },
-      h('span.muted', { style: { fontSize: 'var(--fs-sm)', display: 'inline-flex', alignItems: 'center', gap: '6px' } }, glyph('chart', 16), 'Investi ce mois-ci'),
+      h('span.muted', { style: { fontSize: 'var(--fs-sm)', display: 'inline-flex', alignItems: 'center', gap: '6px' } }, glyph('chart', 16), active.isCurrent ? 'Investi ce mois-ci' : 'Investi ce mois-là'),
       h('span.num.sensitive', { style: { fontWeight: '600' } }, money(invested, { decimals: 0 })),
     ) : null,
 

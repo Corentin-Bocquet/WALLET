@@ -383,6 +383,27 @@ export async function monthlySummary(month) {
 }
 
 /**
+ * Le mois « actif » : le mois en cours s'il compte au moins une opération,
+ * sinon le mois précédent s'il en a. Le 1er du mois, ou tant que le relevé
+ * suivant n'est pas importé, les écrans montrent ainsi le dernier mois réel
+ * plutôt qu'un mois vide à « 0 € ».
+ * Renvoie { month: 'AAAA-MM-01', isCurrent }.
+ */
+export async function activeMonth() {
+  const now = new Date();
+  const key = (back) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back, 1))
+    .toISOString().slice(0, 10);
+  const has = (sm) => Boolean(sm) && (Number(sm.tx_count ?? 0) > 0
+    || Number(sm.expense || 0) !== 0 || Number(sm.income || 0) !== 0);
+
+  const current = await monthlySummary(key(0)).catch(() => null);
+  if (has(current)) return { month: key(0), isCurrent: true };
+  const previous = await monthlySummary(key(1)).catch(() => null);
+  if (has(previous)) return { month: key(1), isCurrent: false };
+  return { month: key(0), isCurrent: true };
+}
+
+/**
  * Revenu habituel : moyenne des revenus des trois derniers mois complets qui
  * en ont eu. Sert d'ESTIMATION quand le salaire du mois n'est pas encore
  * importé ; l'écran l'affiche toujours comme estimé, jamais comme un fait.

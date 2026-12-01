@@ -191,3 +191,8 @@ p, li, .card, .badge, .row__title, .row__sub, .row__value {
   overflow-wrap: anywhere;
   word-break: break-word;
 }
+
+/* L'action d'une section (« Tout voir », « Détail ») ne passe jamais à la
+   ligne : c'est le titre qui cède la place. */
+.section__head > .btn { white-space: nowrap; flex: 0 0 auto; }
+.section__title { min-width: 0; }
