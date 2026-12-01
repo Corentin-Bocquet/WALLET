@@ -15,7 +15,7 @@
  * Rien n'est mis en cache pour les requêtes authentifiées, même en lecture.
  */
 
-const VERSION = 'wallet-v1.4.0';
+const VERSION = 'wallet-v1.5.0';
 const SHELL = `${VERSION}-shell`;
 
 const SHELL_ASSETS = [
@@ -43,6 +43,7 @@ const SHELL_ASSETS = [
   './js/screens/accounts.js',
   './js/screens/alerts.js',
   './js/screens/assistant.js',
+  './js/screens/homeLayout.js',
   './js/data/repo.js',
   './js/data/glossary.js',
   './icons/icon.svg',

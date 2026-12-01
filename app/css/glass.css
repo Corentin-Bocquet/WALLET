@@ -367,3 +367,9 @@ input[type="password"], input[type="url"], input[type="tel"], textarea {
   appearance: none;
 }
 input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; }
+
+/* La lueur ambiante de gauche suit l'accent choisi dans Profil. Placée en
+   fin de fichier et plus spécifique que les règles de thème ci-dessus. */
+:root[data-accent]:not([data-accent="lime"]) {
+  --ambient-2: color-mix(in srgb, var(--accent) 12%, transparent);
+}

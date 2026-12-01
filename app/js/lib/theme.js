@@ -27,8 +27,38 @@ export function storedTheme() {
   try { return localStorage.getItem(STORAGE_KEY) || 'dark'; } catch { return 'dark'; }
 }
 
+/* — Couleur d'accent ——————————————————————————————————
+   Réglage propre à l'appareil, comme sur iPhone : il n'a pas besoin de
+   suivre l'utilisateur d'un appareil à l'autre, et il doit s'appliquer avant
+   le premier rendu, sans attendre le réseau. */
+const ACCENT_KEY = 'wallet.accent';
+
+export const ACCENTS = [
+  { key: 'lime', label: 'Lime', color: '#BFF23A' },
+  { key: 'blue', label: 'Bleu', color: '#0A84FF' },
+  { key: 'mint', label: 'Menthe', color: '#63E6E2' },
+  { key: 'violet', label: 'Violet', color: '#BF5AF2' },
+  { key: 'pink', label: 'Rose', color: '#FF375F' },
+  { key: 'orange', label: 'Orange', color: '#FF9F0A' },
+];
+
+export function storedAccent() {
+  try {
+    const value = localStorage.getItem(ACCENT_KEY);
+    return ACCENTS.some((a) => a.key === value) ? value : 'lime';
+  } catch { return 'lime'; }
+}
+
+export function applyAccent(accent = 'lime') {
+  const key = ACCENTS.some((a) => a.key === accent) ? accent : 'lime';
+  document.documentElement.setAttribute('data-accent', key);
+  try { localStorage.setItem(ACCENT_KEY, key); } catch { /* ignoré */ }
+  return key;
+}
+
 /** Applique le thème mémorisé avant le premier rendu, pour éviter un flash. */
 export function bootTheme() {
+  applyAccent(storedAccent());
   return applyTheme(storedTheme());
 }
 

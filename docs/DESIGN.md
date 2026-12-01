@@ -52,6 +52,25 @@ Ils sont tous dans `app/css/tokens.css`, y compris le thème clair.
 
 Les cinq zones d'opportunité ont leurs propres couleurs, du vert au rouge.
 
+## Personnalisation
+
+Deux réglages, propres à l'appareil et appliqués avant le premier rendu :
+
+- **Couleur d'accent** (Profil → Préférences) : lime par défaut, ou bleu,
+  menthe, violet, rose, orange, reprises de la palette système d'iOS. Chaque
+  variante fixe `--accent`, `--accent-dim` et `--text-on-accent` dans les deux
+  thèmes ; la lueur ambiante suit.
+- **Disposition de l'accueil** (Profil → Personnaliser l'accueil, ou en pied
+  d'accueil) : chaque bloc sous le patrimoine peut être masqué ou déplacé. Le
+  grand chiffre, lui, reste toujours en haut.
+
+## Début de mois
+
+Le 1er du mois, ou tant que le relevé suivant n'est pas importé, l'accueil et
+Budget montrent **le dernier mois qui a des opérations**, en le disant
+(« Pas encore d'opération en décembre : voici novembre »), plutôt qu'un mois
+vide à « 0 € ».
+
 ## Typographie
 
 Pile système : `-apple-system` sur iPhone, ce qui donne SF Pro. Aucune police

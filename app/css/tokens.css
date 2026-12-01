@@ -135,3 +135,28 @@
 @media (prefers-reduced-motion: reduce) {
   :root { --dur-fast: 0ms; --dur: 0ms; --dur-slow: 0ms; }
 }
+
+/* — Couleur d'accent, au choix dans Profil ——————————————
+   Le lime reste la valeur par défaut. Chaque variante fixe l'accent, son
+   fond désaturé et la couleur du texte posé dessus, dans les deux thèmes.
+   Les couleurs reprennent la palette système d'iOS : elles sont pensées
+   pour rester lisibles sur noir comme sur blanc.                          */
+:root[data-accent="blue"]   { --accent: #0A84FF; --accent-dim: #0B2540; --text-on-accent: #FFFFFF; }
+:root[data-accent="violet"] { --accent: #BF5AF2; --accent-dim: #2E1640; --text-on-accent: #FFFFFF; }
+:root[data-accent="orange"] { --accent: #FF9F0A; --accent-dim: #3D2803; --text-on-accent: #0A0A0A; }
+:root[data-accent="pink"]   { --accent: #FF375F; --accent-dim: #40101B; --text-on-accent: #FFFFFF; }
+:root[data-accent="mint"]   { --accent: #63E6E2; --accent-dim: #0F3533; --text-on-accent: #0A0A0A; }
+
+:root[data-theme="light"][data-accent="blue"]   { --accent: #007AFF; --accent-dim: #DCEBFF; }
+:root[data-theme="light"][data-accent="violet"] { --accent: #AF52DE; --accent-dim: #F3E3FA; }
+:root[data-theme="light"][data-accent="orange"] { --accent: #E68A00; --accent-dim: #FFEFD6; }
+:root[data-theme="light"][data-accent="pink"]   { --accent: #FF2D55; --accent-dim: #FFE0E6; }
+:root[data-theme="light"][data-accent="mint"]   { --accent: #00A6A0; --accent-dim: #D6F5F3; --text-on-accent: #FFFFFF; }
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme])[data-accent="blue"]   { --accent: #007AFF; --accent-dim: #DCEBFF; }
+  :root:not([data-theme])[data-accent="violet"] { --accent: #AF52DE; --accent-dim: #F3E3FA; }
+  :root:not([data-theme])[data-accent="orange"] { --accent: #E68A00; --accent-dim: #FFEFD6; }
+  :root:not([data-theme])[data-accent="pink"]   { --accent: #FF2D55; --accent-dim: #FFE0E6; }
+  :root:not([data-theme])[data-accent="mint"]   { --accent: #00A6A0; --accent-dim: #D6F5F3; --text-on-accent: #FFFFFF; }
+}

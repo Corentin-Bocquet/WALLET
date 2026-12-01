@@ -138,8 +138,14 @@ export function generateTransactions({ months = 18, seed = 20260101, accountId =
   };
 
   /* Récurrences : chaque mois, au jour prévu, avec un léger flottement. */
-  for (let m = 0; m <= months; m += 1) {
-    const monthStart = new Date(start + m * 30.44 * DAY);
+  // On parcourt les mois CALENDAIRES. Avancer de 30,44 jours à la fois
+  // sautait un mois quand le pas franchissait un mois court (février), et
+  // le salaire de ce mois-là disparaissait.
+  const first = new Date(start);
+  const total = (new Date(end).getUTCFullYear() - first.getUTCFullYear()) * 12
+    + new Date(end).getUTCMonth() - first.getUTCMonth();
+  for (let m = 0; m <= total; m += 1) {
+    const monthStart = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + m, 1));
     const y = monthStart.getUTCFullYear();
     const mo = monthStart.getUTCMonth();
 

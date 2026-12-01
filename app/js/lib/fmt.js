@@ -190,9 +190,16 @@ export function ago(value, { locale = config.defaultLocale } = {}) {
 /** Slug lisible → « Uber Eats » depuis « uber eats ». */
 export function titleCase(text) {
   if (!text) return '';
+  // Les mots courts restent en capitales (sigles : « X », « SA »), sauf les
+  // petits mots du français : « Frais de Tenue », pas « Frais DE Tenue ».
+  const SMALL = new Set(['de', 'du', 'des', 'la', 'le', 'les', 'et', 'au', 'aux', 'en', 'un', 'une', 'à', 'sur', 'par']);
   return String(text)
     .split(/\s+/)
-    .map((w) => (w.length > 2 ? w[0].toUpperCase() + w.slice(1) : w.toUpperCase()))
+    .map((w, i) => {
+      const lower = w.toLowerCase();
+      if (SMALL.has(lower)) return i === 0 ? lower[0].toUpperCase() + lower.slice(1) : lower;
+      return w.length > 2 ? w[0].toUpperCase() + w.slice(1) : w.toUpperCase();
+    })
     .join(' ');
 }
 

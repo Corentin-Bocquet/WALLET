@@ -170,6 +170,14 @@ export async function bankingScreen() {
     }
   }
 
+  // Le 1er du mois, ouvrir sur un mois vide affichait « 0 € » et « Aucune
+  // transaction ». On ouvre sur le dernier mois qui a des opérations ; le
+  // sélecteur montre lequel, et le mois en cours reste à un geste.
+  if (!query.mois) {
+    const active = await repo.activeMonth().catch(() => null);
+    if (active && !active.isCurrent) monthOffset = -1;
+  }
+
   paintMonths();
   await paint();
   return screen;
@@ -260,7 +268,7 @@ function toClassifyBanner(transactions) {
       h('span.lead-icon', glyph('question')),
       h('div',
         h('div', { style: { fontWeight: '600' } },
-          `${pending.length} à classer ce mois-ci`),
+          `${pending.length} à classer sur ce mois`),
         h('div.muted', { style: { fontSize: 'var(--fs-sm)' } },
           'WALLET hésite. Dites-lui une fois, il retiendra.'),
       ),
@@ -896,7 +904,7 @@ function dayBadge(isoDate) {
 }
 
 /** Encart du Budget : les prélèvements des 7 prochains jours, d'un coup d'œil. */
-function weekAheadCard(recurring) {
+export function weekAheadCard(recurring) {
   const charges = upcomingCharges(recurring, { days: 7 });
   if (!charges.length) return h('div');
   const total = charges.reduce((sum, c) => sum + c.amount, 0);
@@ -912,7 +920,7 @@ function weekAheadCard(recurring) {
       h('div', { style: { flex: '1', minWidth: '0' } },
         h('div', { style: { fontWeight: '600' } },
           `Cette semaine : `, h('span.num.sensitive', money(total, { decimals: 0 })),
-          ` en ${charges.length} ${charges.length > 1 ? 'prélèvements' : 'prélèvement'}`),
+          ` en ${charges.length} ${charges.length > 1 ? 'sorties prévues' : 'sortie prévue'}`),
         h('div.muted', { style: { fontSize: 'var(--fs-sm)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
           names + (charges.length > 3 ? '…' : ''))),
       h('span', { style: { color: 'var(--text-3)' } }, '›'),
